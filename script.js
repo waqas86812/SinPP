@@ -1,0 +1,136 @@
+'use strict';
+// 每個任務都有固定 ID：更改名稱或排列順序不會遺失當天進度。
+// priority: 1=優先、2=一般；duration: 1=短、2=中、3=長（建議值，可自行調整）。
+const TASKS = [
+  {id:'trees', title:'每天砍一些樹', reward:'獲得創想卡、樹膠', art:'1F333', emoji:'🌳', type:'採集', priority:2, duration:2},
+  {id:'mounds', title:'挖土丘', reward:'獲得隕星礦石', art:'1FAA8', emoji:'🪨', type:'採集', priority:1, duration:2},
+  {id:'stars', title:'漂流星', reward:'3 顆飛在天上的、1 顆海灘上', art:'1F31F', emoji:'🌟', type:'採集', priority:1, duration:2},
+  {id:'cooking', title:'製作料理', reward:'獲得 100 點經驗', art:'1F373', emoji:'🍳', type:'生活', priority:1, duration:1},
+  {id:'orders', title:'完成 3 個星訂單', reward:'完成每日星訂單', art:'1F4CB', emoji:'📋', type:'生活', priority:1, duration:2},
+  {id:'mining', title:'島上的礦挖乾淨', reward:'收集島上礦物', art:'26CF', emoji:'⛏️', type:'採集', priority:2, duration:3},
+  {id:'farming', title:'收成農作物、種作物', reward:'收成後記得重新播種', art:'1F33E', emoji:'🌾', type:'生活', priority:2, duration:2},
+  {id:'snow-piles', title:'清掃雪堆', reward:'獲得雪晶', art:'2744', emoji:'❄️', type:'雪季', priority:1, duration:2, snow:true},
+  {id:'snowmen', title:'堆三隻雪人', reward:'獲得純淨雪花', art:'26C4', emoji:'⛄', type:'雪季', priority:1, duration:3, snow:true},
+  {id:'neighbors', title:'和友鄰對話和送禮', reward:'每日友鄰互動', art:'1F381', emoji:'🎁', type:'社交', priority:2, duration:3},
+  {id:'anchors', title:'每天在電視購物買三個星錨', reward:'購買 3 個星錨', art:'1F4FA', emoji:'📺', type:'生活', priority:1, duration:1},
+  {id:'flowers', title:'花朵雜交、澆水', reward:'照顧花朵與雜交', art:'1F33C', emoji:'🌼', type:'生活', priority:2, duration:2},
+  {id:'minigame', title:'星空街市｜玩小遊戲', reward:'領取 80 果凍', art:'1F3AE', emoji:'🎮', type:'街市', priority:1, duration:2},
+  {id:'ticket', title:'星空街市｜兌換櫃檯', reward:'換 1 張免費的禮貌魔術券', art:'1F39F', emoji:'🎟️', type:'街市', priority:1, duration:1},
+  {id:'quiz', title:'萬相館｜一次智識問答', reward:'完成每日一次問答', art:'1F4D6', emoji:'📖', type:'街市', priority:1, duration:1}
+];
+const COLORS = {'採集':'#e4efdb','生活':'#fff0d9','雪季':'#e2eff5','社交':'#f8e7e8','街市':'#eae5f6'};
+const DURATION = {1:'短',2:'中',3:'長'};
+const STORAGE_KEY = 'starvalley.daily-journal.v1';
+const CDN = 'https://cdn.jsdelivr.net/gh/hfg-gmuend/openmoji/color/svg/';
+const $ = id => document.getElementById(id);
+const dayMS = 86400000;
+// 台灣固定 UTC+8，遊戲日 05:00 開始，相當於 UTC 前一天 21:00。
+// 將 UTC 時間加 3 小時後取日期即可正確跨日，不依賴裝置設定的時區。
+function gameDay(now = Date.now()) { return new Date(now + 3*3600000).toISOString().slice(0,10); }
+function nextReset(now = Date.now()) { return Date.parse(`${gameDay(now)}T05:00:00+08:00`) + dayMS; }
+function newProfile(id, name) { return {id, name, day:gameDay(), completed:[], snow:false, sort:'route'}; }
+function defaultState() { return {version:1, activeId:'default', profiles:[newProfile('default','我的旅人')]}; }
+let state = defaultState();
+let storageAvailable = true;
+let filter = 'all';
+let dialogMode = 'add';
+function normalize(raw) {
+  if (!raw || !Array.isArray(raw.profiles) || !raw.profiles.length) return defaultState();
+  const profiles = raw.profiles.filter(p=>p && typeof p.id==='string' && typeof p.name==='string').map(p=>({
+    id:p.id, name:p.name.slice(0,24), day:typeof p.day==='string'?p.day:'',
+    completed:Array.isArray(p.completed)?[...new Set(p.completed.filter(id=>TASKS.some(t=>t.id===id)))]:[],
+    snow:p.snow===true, sort:['route','priority','duration'].includes(p.sort)?p.sort:'route'
+  }));
+  if (!profiles.length) return defaultState();
+  return {version:1, activeId:profiles.some(p=>p.id===raw.activeId)?raw.activeId:profiles[0].id, profiles};
+}
+function load() {
+  try { const raw=localStorage.getItem(STORAGE_KEY); if(raw)state=normalize(JSON.parse(raw)); }
+  catch(e){storageAvailable=false; console.warn('無法讀取本機儲存',e);}
+}
+function save() {
+  try {localStorage.setItem(STORAGE_KEY,JSON.stringify(state)); storageAvailable=true;}
+  catch(e){storageAvailable=false; console.warn('無法寫入本機儲存',e);}
+  $('saveStatus').textContent=storageAvailable?'✓ 自動儲存':'⚠ 無法儲存，請勿關閉網頁';
+  $('saveStatus').classList.toggle('warning',!storageAvailable);
+}
+function resetIfNeeded(now=Date.now()) {
+  const day=gameDay(now); let changed=false;
+  for(const p of state.profiles) if(p.day!==day){p.day=day;p.completed=[];p.snow=false;changed=true;}
+  return changed;
+}
+function active(){return state.profiles.find(p=>p.id===state.activeId)||state.profiles[0];}
+function mutate(fn){
+  // 每次操作前讀取最新資料，避免一般的多分頁操作覆蓋彼此的進度。
+  if(storageAvailable)load();
+  resetIfNeeded();fn();save();render();
+}
+function element(tag,cls,txt){const el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;return el;}
+function addArt(target, code, fallback){
+  target.textContent='';const img=new Image();img.alt='';img.decoding='async';
+  img.addEventListener('error',()=>{target.textContent=fallback;},{once:true});
+  target.append(img);img.src=CDN+code+'.svg';
+}
+function renderProfiles(){
+  const select=$('playerSelect');select.replaceChildren();
+  for(const p of state.profiles){const option=element('option','',p.name);option.value=p.id;select.append(option);}
+  select.value=state.activeId;
+}
+function eligible(t,p){return !t.snow || p.snow;}
+function render(){
+  const p=active();renderProfiles();$('snowToggle').checked=p.snow;$('sortSelect').value=p.sort;
+  const activeTasks=TASKS.filter(t=>eligible(t,p));const finished=activeTasks.filter(t=>p.completed.includes(t.id)).length;
+  const total=activeTasks.length;const left=total-finished;const percent=Math.round(finished/total*100);
+  $('percent').textContent=`${percent}%`;$('progressRing').style.setProperty('--progress',`${percent}%`);$('progressRing').setAttribute('aria-valuenow',percent);
+  $('progressBar').style.width=`${percent}%`;$('doneCount').textContent=finished;$('leftCount').textContent=left;
+  $('progressMessage').textContent=left===0?'今日足跡全部完成！':finished===0?'準備出發！':`已走完 ${finished} / ${total} 項足跡`;
+  $('greeting').textContent=left===0?`${p.name}，今天的星光已全部收集完成！`:`${p.name}，慢慢走，把島上的小日子收集起來。`;
+  $('allBadge').textContent=TASKS.length;$('pendingBadge').textContent=left;$('doneBadge').textContent=finished;
+  $('taskTotal').textContent=`${TASKS.length} 項`;
+  document.querySelectorAll('[data-filter]').forEach(b=>{const on=b.dataset.filter===filter;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));});
+  let tasks=TASKS.filter(t=>filter==='all'||(eligible(t,p)&&(filter==='done'?p.completed.includes(t.id):!p.completed.includes(t.id))));
+  // Array.sort 是穩定排序；同等級時仍遵循原始足跡順序。
+  if(p.sort==='priority')tasks.sort((a,b)=>a.priority-b.priority||a.duration-b.duration);
+  if(p.sort==='duration')tasks.sort((a,b)=>a.duration-b.duration||a.priority-b.priority);
+  const list=$('taskList');const focused=document.activeElement?.dataset?.taskId;list.replaceChildren();
+  for(const t of tasks){
+    const enabled=eligible(t,p);const checked=enabled&&p.completed.includes(t.id);
+    const card=element('button',`task-card${checked?' completed':''}${enabled?'':' inactive'}`);card.type='button';card.dataset.taskId=t.id;card.disabled=!enabled;card.setAttribute('role','checkbox');card.setAttribute('aria-checked',String(checked));card.setAttribute('aria-label',`${t.title}，${t.reward}${enabled?'':'，今日未啟用下雪任務'}`);
+    const art=element('span','task-icon');art.style.setProperty('--icon-bg',COLORS[t.type]);art.setAttribute('aria-hidden','true');addArt(art,t.art,t.emoji);
+    const body=element('span','task-body');body.append(element('span','task-title',t.title),element('span','task-reward',t.reward));
+    const tags=element('span','tags');tags.append(element('span','tag',t.type),element('span','tag',`耗時：${DURATION[t.duration]}`));if(t.priority===1)tags.append(element('span','tag priority','優先'));if(t.snow)tags.append(element('span','tag snow',enabled?'下雪限定':'下雪時開啟'));body.append(tags);
+    const check=element('span','checkmark',enabled?'✓':'–');check.setAttribute('aria-hidden','true');card.append(art,body,check);list.append(card);
+    card.addEventListener('click',()=>mutate(()=>{const current=active();if(!eligible(t,current))return;const i=current.completed.indexOf(t.id);if(i>=0)current.completed.splice(i,1);else current.completed.push(t.id);}));
+  }
+  if(focused)list.querySelector(`[data-task-id="${focused}"]`)?.focus({preventScroll:true});
+  $('emptyState').hidden=tasks.length>0;$('emptyTitle').textContent=filter==='pending'?'今日足跡全部完成！':'還沒有完成的任務';$('emptyText').textContent=filter==='pending'?'享受今天剩下的島嶼時光吧。':'完成任務後，會在這裡看到紀錄。';
+  updateClock(false);
+}
+function updateClock(check=true){
+  const now=Date.now();if(check&&resetIfNeeded(now)){save();render();return;}
+  const remain=Math.max(0,Math.ceil((nextReset(now)-now)/1000));
+  const pad=n=>String(n).padStart(2,'0');$('countdown').textContent=`${pad(Math.floor(remain/3600))}:${pad(Math.floor(remain/60)%60)}:${pad(remain%60)}`;
+  const date=gameDay(now);const dt=new Date(date+'T12:00:00+08:00');$('gameDate').textContent=new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',month:'long',day:'numeric',weekday:'short'}).format(dt);
+}
+function openPlayerDialog(mode){
+  dialogMode=mode;$('dialogTitle').textContent=mode==='add'?'新增旅人':'管理旅人';$('dialogText').textContent=mode==='add'?'每位玩家都有獨立的每日進度。':'可以重新命名或刪除這位玩家。';$('playerName').value=mode==='add'?'':active().name;$('dialogError').textContent='';$('deletePlayer').hidden=mode==='add'||state.profiles.length<2;$('playerDialog').showModal();$('playerName').focus();
+}
+$('playerSelect').addEventListener('change',e=>{const id=e.target.value;filter='all';mutate(()=>{if(state.profiles.some(p=>p.id===id))state.activeId=id;});});
+$('addPlayer').addEventListener('click',()=>openPlayerDialog('add'));
+$('managePlayer').addEventListener('click',()=>openPlayerDialog('edit'));
+$('cancelDialog').addEventListener('click',()=>$('playerDialog').close());
+$('playerForm').addEventListener('submit',e=>{
+  e.preventDefault();const name=$('playerName').value.trim();if(!name){$('dialogError').textContent='請輸入玩家名稱。';return;}
+  if(storageAvailable)load();
+  if(state.profiles.some(p=>p.name===name&&(dialogMode==='add'||p.id!==active().id))){$('dialogError').textContent='這個名稱已經存在，請換一個。';return;}
+  mutate(()=>{if(dialogMode==='add'){const id=globalThis.crypto?.randomUUID?.()||`p-${Date.now()}-${Math.random().toString(36).slice(2)}`;state.profiles.push(newProfile(id,name));state.activeId=id;filter='all';}else active().name=name;});$('playerDialog').close();
+});
+$('deletePlayer').addEventListener('click',()=>{const id=active().id;const name=active().name;if(state.profiles.length<2||!confirm(`確定刪除「${name}」及其本機進度？`))return;mutate(()=>{if(state.profiles.length>1){state.profiles=state.profiles.filter(p=>p.id!==id);state.activeId=state.profiles[0].id;filter='all';}});$('playerDialog').close();});
+$('snowToggle').addEventListener('change',e=>{const checked=e.target.checked;mutate(()=>{active().snow=checked;});});
+$('sortSelect').addEventListener('change',e=>{const value=e.target.value;mutate(()=>{active().sort=value;});});
+document.querySelectorAll('[data-filter]').forEach(b=>b.addEventListener('click',()=>{filter=b.dataset.filter;render();}));
+window.addEventListener('storage',e=>{if(e.key===STORAGE_KEY||e.key===null){if(e.newValue===null)state=defaultState();else load();if(resetIfNeeded())save();render();}});
+function onReturn(){if(storageAvailable)load();if(resetIfNeeded())save();render();}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)onReturn();});window.addEventListener('focus',onReturn);
+document.querySelectorAll('[data-art]').forEach(el=>addArt(el,el.dataset.art,el.dataset.fallback));
+load();resetIfNeeded();save();render();setInterval(updateClock,1000);

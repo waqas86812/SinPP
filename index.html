@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f6eb">
+  <title>星布谷地｜每日足跡</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <a class="brand" href="./index.html" aria-label="星布谷地每日足跡首頁"><span class="brand-mark" aria-hidden="true">✦</span><span><strong>星布谷地</strong><small>DAILY ISLAND JOURNAL</small></span></a>
+      <div class="player-tools">
+        <span class="player-label">旅人</span>
+        <select id="playerSelect" aria-label="選擇玩家"></select>
+        <button class="icon-button" id="addPlayer" type="button" title="新增玩家" aria-label="新增玩家">＋</button>
+        <button class="icon-button manage" id="managePlayer" type="button" title="管理玩家" aria-label="管理玩家">⋯</button>
+      </div>
+    </header>
+    <main>
+      <section class="hero" aria-labelledby="heroTitle">
+        <div class="hero-landscape" aria-hidden="true">
+          <div class="sun"></div><div class="cloud c1"></div><div class="cloud c2"></div>
+          <div class="hill hill1"></div><div class="hill hill2"></div><div class="hill hill3"></div>
+          <div class="island-river"></div><span class="sparkle s1">✦</span><span class="sparkle s2">✧</span><span class="sparkle s3">✦</span>
+          <div class="scene-icon tree1" data-art="1F333" data-fallback="🌳"></div><div class="scene-icon tree2" data-art="1F332" data-fallback="🌲"></div><div class="scene-icon house" data-art="1F3E1" data-fallback="🏡"></div><div class="scene-icon flower" data-art="1F33C" data-fallback="🌼"></div>
+        </div>
+        <div class="hero-content">
+          <div class="eyebrow"><span class="live-dot"></span> ISLAND LIFE <span class="eyebrow-sep">/</span> <span id="gameDate">—</span></div>
+          <h1 id="heroTitle">今日的星光足跡<span>✦</span></h1>
+          <p id="greeting">慢慢走，把島上的小日子收集起來。</p>
+          <div class="reset-chip"><span aria-hidden="true">◷</span><span>距離 05:00 換日</span><strong id="countdown">--:--:--</strong></div>
+        </div>
+      </section>
+      <section class="dashboard" aria-label="今日進度">
+        <div class="progress-card">
+          <div class="ring" id="progressRing" role="progressbar" aria-label="今日任務完成率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div><strong id="percent">0%</strong><small>完成率</small></div></div>
+          <div class="progress-info"><span class="section-kicker">TODAY'S PROGRESS</span><h2>今日進度</h2><p id="progressMessage" aria-live="polite">準備出發！</p><div class="progress-track"><span id="progressBar"></span></div></div>
+          <div class="stat"><strong id="doneCount">0</strong><small>已完成</small></div><div class="stat"><strong id="leftCount">13</strong><small>待完成</small></div>
+        </div>
+        <div class="weather-card">
+          <div class="weather-art" data-art="1F328" data-fallback="🌨️" aria-hidden="true"></div>
+          <div class="weather-copy"><span class="section-kicker">ISLAND WEATHER</span><h2>今日有下雪？</h2><p>開啟後計入 2 項雪季任務。</p></div>
+          <label class="switch"><input id="snowToggle" type="checkbox" aria-label="今日有下雪"><span></span></label>
+        </div>
+      </section>
+      <section class="tasks-section" aria-labelledby="tasksTitle">
+        <div class="section-head"><div><div class="section-kicker">DAILY ROUTE · 01</div><h2 id="tasksTitle">每日足跡第一圈 <span class="count-tag" id="taskTotal">15 項</span></h2><p>每完成一件，就點一下任務卡。</p></div><label class="sort-label">排列方式 <select id="sortSelect" aria-label="任務排列方式"><option value="route">原始足跡順序</option><option value="priority">優先任務先做</option><option value="duration">快速任務先做</option></select></label></div>
+        <div class="filters" role="group" aria-label="任務篩選"><button type="button" data-filter="all" class="active" aria-pressed="true">全部 <span id="allBadge">15</span></button><button type="button" data-filter="pending" aria-pressed="false">待完成 <span id="pendingBadge">13</span></button><button type="button" data-filter="done" aria-pressed="false">已完成 <span id="doneBadge">0</span></button><span class="save-status" id="saveStatus">✓ 自動儲存</span></div>
+        <div id="taskList" class="task-grid"></div>
+        <div id="emptyState" class="empty-state" hidden><span aria-hidden="true">✧</span><h3 id="emptyTitle">沒有任務</h3><p id="emptyText"></p></div>
+      </section>
+      <footer><div><span class="footer-star">✦</span> 每天一點點，島嶼就會變成喜歡的樣子。</div><div class="credits">非官方玩家工具 · 台灣時間 05:00 換日 · 圖示：<a href="https://openmoji.org/" target="_blank" rel="noopener noreferrer">OpenMoji</a>（<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>）</div></footer>
+    </main>
+  </div>
+  <dialog id="playerDialog"><form id="playerForm"><h2 id="dialogTitle">新增旅人</h2><p id="dialogText">每位玩家都有獨立的每日進度。</p><label for="playerName">玩家名稱</label><input id="playerName" type="text" maxlength="24" required autocomplete="off" placeholder="例如：小星"><p id="dialogError" class="error" role="alert"></p><div class="dialog-actions"><button type="button" id="deletePlayer" class="danger" hidden>刪除玩家</button><button type="button" class="secondary" id="cancelDialog">取消</button><button type="submit" class="primary">儲存</button></div></form></dialog>
+  <noscript><p class="noscript">請開啟 JavaScript，才能勾選及儲存每日任務。</p></noscript>
+</body>
+</html>
