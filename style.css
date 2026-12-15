@@ -38,3 +38,22 @@
 [data-theme="dark"] .error,[data-theme="dark"] .save-status.warning{color:#ffb9a4}
 @media(max-width:650px){.topbar{flex-wrap:wrap}.header-tools{gap:6px;flex:1}.theme-button{min-height:35px;padding:6px 9px}.theme-button #themeLabel{display:none}}
 @media(max-width:370px){.header-tools{flex-basis:100%;justify-content:space-between}}
+
+/* V1.3: 漂流星分顆紀錄 */
+.stars-card{flex-direction:column;align-items:stretch;gap:10px;cursor:default}
+.stars-head{display:flex;align-items:center;gap:13px;width:100%;min-width:0}
+.stars-count{font-size:15px;font-weight:850;font-variant-numeric:tabular-nums;color:var(--green-dark);white-space:nowrap;padding:5px 9px;border-radius:10px;background:#e8efe1}
+.stars-controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.star-part{display:flex;align-items:center;justify-content:center;gap:5px;min-height:44px;min-width:0;border:1px solid #d7dfd2;background:#f8faf4;border-radius:10px;padding:5px 3px;color:var(--muted);font-weight:700;font-size:11px;white-space:nowrap;transition:background .15s,border-color .15s}
+.star-symbol{font-size:19px;line-height:1;color:#b0873e}
+.star-part.collected{background:#dbead6;border-color:#a8c5a3;color:#32654b}
+.star-part.collected .star-symbol{color:#32654b}
+.star-part:hover{border-color:var(--green)}
+.stars-card:not(:disabled):hover,.stars-card:not(:disabled):active{transform:none}
+[data-theme="dark"] .stars-count{background:#34483f;color:#b8e1c9}
+[data-theme="dark"] .star-part{background:#182532;border-color:#435665;color:#b9cbd0}
+[data-theme="dark"] .star-symbol{color:#e6c581}
+[data-theme="dark"] .star-part.collected{background:#33594b;border-color:#689a80;color:#d7f0df}
+[data-theme="dark"] .star-part.collected .star-symbol{color:#d7f0df}
+@media(max-width:650px){.stars-head{gap:11px}.stars-controls{gap:5px}.star-part{font-size:11px}.stars-card{gap:9px}}
+@media(max-width:360px){.star-part{flex-direction:column;gap:3px}.star-symbol{font-size:17px}}

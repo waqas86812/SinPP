@@ -73,6 +73,8 @@ function initTheme() {
   media.addEventListener?.('change', e => { if (!preference) apply(e.matches ? 'dark' : 'light'); });
 }
 
+const STAR_PARTS = ['sky1','sky2','sky3','beach'];
+const STAR_LABELS = ['天空第 1 顆','天空第 2 顆','天空第 3 顆','海灘 1 顆'];
 const COLORS = {'採集':'#e4efdb','生活':'#fff0d9','雪季':'#e2eff5','社交':'#f8e7e8','街市':'#eae5f6'};
 const DURATION = {1:'短',2:'中',3:'長'};
 const STORAGE_KEY = 'starvalley.daily-journal.v1';
@@ -83,7 +85,7 @@ const dayMS = 86400000;
 // 將 UTC 時間加 3 小時後取日期即可正確跨日，不依賴裝置設定的時區。
 function gameDay(now = Date.now()) { return new Date(now + 3*3600000).toISOString().slice(0,10); }
 function nextReset(now = Date.now()) { return Date.parse(`${gameDay(now)}T05:00:00+08:00`) + dayMS; }
-function newProfile(id, name) { return {id, name, day:gameDay(), completed:[], snow:false, sort:'route'}; }
+function newProfile(id, name) { return {id, name, day:gameDay(), completed:[], stars:[], snow:false, sort:'route'}; }
 function defaultState() { return {version:1, activeId:'default', profiles:[newProfile('default','我的旅人')]}; }
 let state = defaultState();
 let storageAvailable = true;
@@ -94,9 +96,11 @@ function normalize(raw) {
   const profiles = raw.profiles.filter(p=>p && typeof p.id==='string' && typeof p.name==='string').map(p=>({
     id:p.id, name:p.name.slice(0,24), day:typeof p.day==='string'?p.day:'',
     completed:Array.isArray(p.completed)?[...new Set(p.completed.filter(id=>TASKS.some(t=>t.id===id)))]:[],
+    stars:Array.isArray(p.stars)?STAR_PARTS.filter(id=>p.stars.includes(id)):(Array.isArray(p.completed)&&p.completed.includes('stars')?[...STAR_PARTS]:[]),
     snow:p.snow===true, sort:['route','priority','duration'].includes(p.sort)?p.sort:'route'
   }));
   if (!profiles.length) return defaultState();
+  for (const p of profiles) syncStars(p);
   return {version:1, activeId:profiles.some(p=>p.id===raw.activeId)?raw.activeId:profiles[0].id, profiles};
 }
 function load() {
@@ -111,7 +115,7 @@ function save() {
 }
 function resetIfNeeded(now=Date.now()) {
   const day=gameDay(now); let changed=false;
-  for(const p of state.profiles) if(p.day!==day){p.day=day;p.completed=[];p.snow=false;changed=true;}
+  for(const p of state.profiles) if(p.day!==day){p.day=day;p.completed=[];p.stars=[];p.snow=false;changed=true;}
   return changed;
 }
 function active(){return state.profiles.find(p=>p.id===state.activeId)||state.profiles[0];}
@@ -132,6 +136,46 @@ function renderProfiles(){
   select.value=state.activeId;
 }
 function eligible(t,p){return !t.snow || p.snow;}
+// Four independent marks, but only one daily task and one completion event.
+function syncStars(p) {
+  const complete = STAR_PARTS.every(id=>p.stars.includes(id));
+  p.completed = p.completed.filter(id=>id!=='stars');
+  if (complete) p.completed.push('stars');
+  return complete;
+}
+function toggleStar(p,id) {
+  if (!STAR_PARTS.includes(id)) return;
+  const before=p.completed.includes('stars');
+  p.stars=p.stars.includes(id)?p.stars.filter(x=>x!==id):[...p.stars,id];
+  const after=syncStars(p);
+  if (before&&!after) track('uncheck','stars');
+  if (!before&&after) {
+    track('complete','stars');
+    if (TASKS.filter(t=>eligible(t,p)).every(t=>p.completed.includes(t.id))) track('all_complete');
+  }
+}
+function renderStars(t,p) {
+  const checked=p.completed.includes('stars');
+  const card=element('div',`task-card stars-card${checked?' completed':''}`);
+  card.setAttribute('role','group');card.setAttribute('aria-label','漂流星收集進度');
+  const head=element('div','stars-head');
+  const art=element('span','task-icon');art.style.setProperty('--icon-bg',COLORS[t.type]);art.setAttribute('aria-hidden','true');addArt(art,t.art,t.emoji);
+  const body=element('div','task-body');body.append(element('span','task-title',t.title),element('span','task-reward','天空 3 顆 · 海灘 1 顆'));
+  const tags=element('span','tags');tags.append(element('span','tag','採集'),element('span','tag priority','優先'));body.append(tags);
+  const count=element('span','stars-count',`${p.stars.length} / 4`);count.setAttribute('aria-live','polite');
+  head.append(art,body,count);
+  const controls=element('div','stars-controls');
+  for (const [i,id] of STAR_PARTS.entries()) {
+    const on=p.stars.includes(id);
+    const btn=element('button',`star-part${on?' collected':''}`);btn.type='button';btn.dataset.taskId=`stars-${id}`;
+    btn.setAttribute('aria-pressed',String(on));btn.setAttribute('aria-label',`${STAR_LABELS[i]}${on?'，已收集':'，未收集'}`);
+    const symbol=element('span','star-symbol',on?'✓':i===3?'🏖':'☆');symbol.setAttribute('aria-hidden','true');
+    btn.append(symbol,element('span','star-label',i===3?'海灘':`天空 ${i+1}`));
+    btn.addEventListener('click',()=>mutate(()=>toggleStar(active(),id)));controls.append(btn);
+  }
+  card.append(head,controls);return card;
+}
+
 function render(){
   const p=active();renderProfiles();$('snowToggle').checked=p.snow;$('sortSelect').value=p.sort;
   const activeTasks=TASKS.filter(t=>eligible(t,p));const finished=activeTasks.filter(t=>p.completed.includes(t.id)).length;
@@ -149,6 +193,7 @@ function render(){
   if(p.sort==='duration')tasks.sort((a,b)=>a.duration-b.duration||a.priority-b.priority);
   const list=$('taskList');const focused=document.activeElement?.dataset?.taskId;list.replaceChildren();
   for(const t of tasks){
+    if(t.id==='stars'){list.append(renderStars(t,p));continue;}
     const enabled=eligible(t,p);const checked=enabled&&p.completed.includes(t.id);
     const card=element('button',`task-card${checked?' completed':''}${enabled?'':' inactive'}`);card.type='button';card.dataset.taskId=t.id;card.disabled=!enabled;card.setAttribute('role','checkbox');card.setAttribute('aria-checked',String(checked));card.setAttribute('aria-label',`${t.title}，${t.reward}${enabled?'':'，今日未啟用下雪任務'}`);
     const art=element('span','task-icon');art.style.setProperty('--icon-bg',COLORS[t.type]);art.setAttribute('aria-hidden','true');addArt(art,t.art,t.emoji);
