@@ -18,6 +18,30 @@ const TASKS = [
   {id:'ticket', title:'星空街市｜兌換櫃檯', reward:'換 1 張免費的禮貌魔術券', art:'1F39F', emoji:'🎟️', type:'街市', priority:1, duration:1},
   {id:'quiz', title:'萬相館｜一次智識問答', reward:'完成每日一次問答', art:'1F4D6', emoji:'📖', type:'街市', priority:1, duration:1}
 ];
+// 貼上 Google Apps Script 部署後的 /exec 網址
+const ANALYTICS_URL = 'PASTE_WEB_APP_URL_HERE';
+const ANALYTICS_KEY = 'starvalley.analytics.consent';
+const VISITOR_KEY = 'starvalley.analytics.visitor';
+function track(event, task = '') {
+  try {
+    if (!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(ANALYTICS_URL) || localStorage.getItem(ANALYTICS_KEY) !== 'yes') return;
+    let visitor = localStorage.getItem(VISITOR_KEY);
+    if (!visitor) { visitor = crypto.randomUUID(); localStorage.setItem(VISITOR_KEY, visitor); }
+    const body = new URLSearchParams({event, task, visitor});
+    fetch(ANALYTICS_URL, {method:'POST', mode:'no-cors', credentials:'omit', body, keepalive:true}).catch(()=>{});
+  } catch (_) { /* 統計失敗不影響遊戲 */ }
+}
+function initAnalytics() {
+  const toggle = document.getElementById('analyticsConsent');
+  try { toggle.checked = localStorage.getItem(ANALYTICS_KEY) === 'yes'; } catch (_) {}
+  toggle.addEventListener('change', () => {
+    try {
+      localStorage.setItem(ANALYTICS_KEY, toggle.checked ? 'yes' : 'no');
+      if (toggle.checked) track('open'); else localStorage.removeItem(VISITOR_KEY);
+    } catch (_) { toggle.checked = false; }
+  });
+  track('open');
+}
 const COLORS = {'採集':'#e4efdb','生活':'#fff0d9','雪季':'#e2eff5','社交':'#f8e7e8','街市':'#eae5f6'};
 const DURATION = {1:'短',2:'中',3:'長'};
 const STORAGE_KEY = 'starvalley.daily-journal.v1';
@@ -100,7 +124,7 @@ function render(){
     const body=element('span','task-body');body.append(element('span','task-title',t.title),element('span','task-reward',t.reward));
     const tags=element('span','tags');tags.append(element('span','tag',t.type),element('span','tag',`耗時：${DURATION[t.duration]}`));if(t.priority===1)tags.append(element('span','tag priority','優先'));if(t.snow)tags.append(element('span','tag snow',enabled?'下雪限定':'下雪時開啟'));body.append(tags);
     const check=element('span','checkmark',enabled?'✓':'–');check.setAttribute('aria-hidden','true');card.append(art,body,check);list.append(card);
-    card.addEventListener('click',()=>mutate(()=>{const current=active();if(!eligible(t,current))return;const i=current.completed.indexOf(t.id);if(i>=0)current.completed.splice(i,1);else current.completed.push(t.id);}));
+    card.addEventListener('click',()=>mutate(()=>{const current=active();if(!eligible(t,current))return;const i=current.completed.indexOf(t.id);if(i>=0){current.completed.splice(i,1);track('uncheck',t.id);}else{current.completed.push(t.id);track('complete',t.id);if(TASKS.filter(x=>eligible(x,current)).every(x=>current.completed.includes(x.id)))track('all_complete');}}));
   }
   if(focused)list.querySelector(`[data-task-id="${focused}"]`)?.focus({preventScroll:true});
   $('emptyState').hidden=tasks.length>0;$('emptyTitle').textContent=filter==='pending'?'今日足跡全部完成！':'還沒有完成的任務';$('emptyText').textContent=filter==='pending'?'享受今天剩下的島嶼時光吧。':'完成任務後，會在這裡看到紀錄。';
@@ -134,3 +158,5 @@ function onReturn(){if(storageAvailable)load();if(resetIfNeeded())save();render(
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)onReturn();});window.addEventListener('focus',onReturn);
 document.querySelectorAll('[data-art]').forEach(el=>addArt(el,el.dataset.art,el.dataset.fallback));
 load();resetIfNeeded();save();render();setInterval(updateClock,1000);
+
+initAnalytics();
