@@ -19,7 +19,7 @@ const TASKS = [
   {id:'quiz', title:'萬相館｜一次智識問答', reward:'完成每日一次問答', art:'1F4D6', emoji:'📖', type:'街市', priority:1, duration:1}
 ];
 // 貼上 Google Apps Script 部署後的 /exec 網址
-const ANALYTICS_URL = 'PASTE_WEB_APP_URL_HERE';
+const ANALYTICS_URL = 'https://script.google.com/macros/s/AKfycbwjLxsQLLsvY7-H6AuxZZ_dMah0GU8mctrl8u3VhW_EB0nZJgA6f8UHzFSZGydd5_RO/exec';
 const ANALYTICS_KEY = 'starvalley.analytics.consent';
 const VISITOR_KEY = 'starvalley.analytics.visitor';
 function track(event, task = '') {
