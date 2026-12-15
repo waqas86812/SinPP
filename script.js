@@ -24,7 +24,7 @@ const ANALYTICS_KEY = 'starvalley.analytics.consent';
 const VISITOR_KEY = 'starvalley.analytics.visitor';
 function track(event, task = '') {
   try {
-    if (!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(ANALYTICS_URL) || localStorage.getItem(ANALYTICS_KEY) !== 'yes') return;
+    if (!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(ANALYTICS_URL) || localStorage.getItem(ANALYTICS_KEY) === 'no') return;
     let visitor = localStorage.getItem(VISITOR_KEY);
     if (!visitor) { visitor = crypto.randomUUID(); localStorage.setItem(VISITOR_KEY, visitor); }
     const body = new URLSearchParams({event, task, visitor});
@@ -32,16 +32,47 @@ function track(event, task = '') {
   } catch (_) { /* 統計失敗不影響遊戲 */ }
 }
 function initAnalytics() {
-  const toggle = document.getElementById('analyticsConsent');
-  try { toggle.checked = localStorage.getItem(ANALYTICS_KEY) === 'yes'; } catch (_) {}
-  toggle.addEventListener('change', () => {
-    try {
-      localStorage.setItem(ANALYTICS_KEY, toggle.checked ? 'yes' : 'no');
-      if (toggle.checked) track('open'); else localStorage.removeItem(VISITOR_KEY);
-    } catch (_) { toggle.checked = false; }
-  });
+  const toggle = document.getElementById('analyticsToggle');
+  function refresh() {
+    toggle.textContent = localStorage.getItem(ANALYTICS_KEY) === 'no' ? '啟用使用統計' : '停止使用統計';
+  }
+  try {
+    refresh();
+    toggle.addEventListener('click', () => {
+      try {
+        const disabled = localStorage.getItem(ANALYTICS_KEY) === 'no';
+        localStorage.setItem(ANALYTICS_KEY, disabled ? 'yes' : 'no');
+        if (disabled) track('open'); else localStorage.removeItem(VISITOR_KEY);
+        refresh();
+      } catch (_) {}
+    });
+  } catch (_) {}
   track('open');
 }
+function initTheme() {
+  const root = document.documentElement;
+  const button = document.getElementById('themeToggle');
+  const media = matchMedia('(prefers-color-scheme: dark)');
+  let preference;
+  try { preference = localStorage.getItem('starvalley.theme'); } catch (_) {}
+  function apply(theme) {
+    const dark = theme === 'dark';
+    root.dataset.theme = dark ? 'dark' : 'light';
+    button.setAttribute('aria-pressed', String(dark));
+    button.setAttribute('aria-label', dark ? '切換淺色模式' : '切換深色模式');
+    document.getElementById('themeIcon').textContent = dark ? '☀' : '☾';
+    document.getElementById('themeLabel').textContent = dark ? '淺色' : '深色';
+    document.querySelector('meta[name="theme-color"]').content = dark ? '#151e29' : '#f4f6eb';
+  }
+  apply(preference || (media.matches ? 'dark' : 'light'));
+  button.addEventListener('click', () => {
+    preference = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    apply(preference);
+    try { localStorage.setItem('starvalley.theme', preference); } catch (_) {}
+  });
+  media.addEventListener?.('change', e => { if (!preference) apply(e.matches ? 'dark' : 'light'); });
+}
+
 const COLORS = {'採集':'#e4efdb','生活':'#fff0d9','雪季':'#e2eff5','社交':'#f8e7e8','街市':'#eae5f6'};
 const DURATION = {1:'短',2:'中',3:'長'};
 const STORAGE_KEY = 'starvalley.daily-journal.v1';
@@ -159,4 +190,5 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)onReturn()
 document.querySelectorAll('[data-art]').forEach(el=>addArt(el,el.dataset.art,el.dataset.fallback));
 load();resetIfNeeded();save();render();setInterval(updateClock,1000);
 
+initTheme();
 initAnalytics();
