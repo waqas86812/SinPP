@@ -12,8 +12,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <title>星布谷地｜每日足跡</title>
   <script>try{const t=localStorage.getItem('starvalley.theme');document.documentElement.dataset.theme=t==='dark'||t==='light'?t:(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');}catch(e){}</script>
-  <link rel="stylesheet" href="style.css?v=1.4">
-  <script src="script.js?v=1.4" defer></script>
+  <link rel="stylesheet" href="style.css?v=1.5">
+  <script src="script.js?v=1.5" defer></script>
 </head>
 <body>
   <div class="shell">
@@ -38,7 +38,7 @@
           <div class="eyebrow"><span class="live-dot"></span> ISLAND LIFE <span class="eyebrow-sep">/</span> <span id="gameDate">—</span></div>
           <h1 id="heroTitle">今日的星光足跡<span>✦</span></h1>
           <p id="greeting">慢慢走，把島上的小日子收集起來。</p>
-          <div class="reset-chip"><span aria-hidden="true">◷</span><span>距離 05:00 換日</span><strong id="countdown">--:--:--</strong></div>
+          <div class="reset-chip"><span aria-hidden="true">◷</span><span>距離 06:00 換日</span><strong id="countdown">--:--:--</strong></div>
         </div>
       </section>
       <section class="dashboard" aria-label="今日進度">
@@ -53,13 +53,17 @@
           <label class="switch"><input id="snowToggle" type="checkbox" aria-label="今日有下雪"><span></span></label>
         </div>
       </section>
+      <section id="eventSection" class="event-section" aria-labelledby="eventTitle" hidden>
+        <div class="section-head"><div><div class="section-kicker">SEASONAL EVENT</div><h2 id="eventTitle">限時活動 <span class="count-tag event-tag">星禮節</span></h2><p>12/16 06:00 ～ 12/28 05:59 · 每日 06:00 重置</p></div></div>
+        <div id="eventList" class="event-list"></div>
+      </section>
       <section class="tasks-section" aria-labelledby="tasksTitle">
         <div class="section-head"><div><div class="section-kicker">DAILY ROUTE · 01</div><h2 id="tasksTitle">每日足跡第一圈 <span class="count-tag" id="taskTotal">20 項</span></h2><p>逐項勾選，或使用 ＋／− 累加採集與友鄰進度。</p></div><label class="sort-label">排列方式 <select id="sortSelect" aria-label="任務排列方式"><option value="route">原始足跡順序</option><option value="priority">優先任務先做</option><option value="duration">快速任務先做</option></select></label></div>
         <div class="filters" role="group" aria-label="任務篩選"><button type="button" data-filter="all" class="active" aria-pressed="true">全部 <span id="allBadge">20</span></button><button type="button" data-filter="pending" aria-pressed="false">待完成 <span id="pendingBadge">18</span></button><button type="button" data-filter="done" aria-pressed="false">已完成 <span id="doneBadge">0</span></button><span class="save-status" id="saveStatus">✓ 自動儲存</span></div>
         <div id="taskList" class="task-grid"></div>
         <div id="emptyState" class="empty-state" hidden><span aria-hidden="true">✧</span><h3 id="emptyTitle">沒有任務</h3><p id="emptyText"></p></div>
       </section>
-      <footer><div><span class="footer-star">✦</span> 每天一點點，島嶼就會變成喜歡的樣子。</div><div class="credits">非官方玩家工具 · 台灣時間 05:00 換日 · 圖示：<a href="https://openmoji.org/" target="_blank" rel="noopener noreferrer">OpenMoji</a>（<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>）</div><div class="credits">本站預設記錄使用統計（隨機瀏覽器代號、開啟及任務操作；不收集玩家姓名或 IP 欄位）。 <button id="analyticsToggle" class="privacy-button" type="button">停止使用統計</button> · V1.4</div></footer>
+      <footer><div><span class="footer-star">✦</span> 每天一點點，島嶼就會變成喜歡的樣子。</div><div class="credits">非官方玩家工具 · 台灣時間 06:00 換日 · 圖示：<a href="https://openmoji.org/" target="_blank" rel="noopener noreferrer">OpenMoji</a>（<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>）</div><div class="credits">本站預設記錄使用統計（隨機瀏覽器代號、開啟及任務操作；不收集玩家姓名或 IP 欄位）。 <button id="analyticsToggle" class="privacy-button" type="button">停止使用統計</button> · V1.5</div></footer>
     </main>
   </div>
   <dialog id="playerDialog"><form id="playerForm"><h2 id="dialogTitle">新增旅人</h2><p id="dialogText">每位玩家都有獨立的每日進度。</p><label for="playerName">玩家名稱</label><input id="playerName" type="text" maxlength="24" required autocomplete="off" placeholder="例如：小星"><p id="dialogError" class="error" role="alert"></p><div class="dialog-actions"><button type="button" id="deletePlayer" class="danger" hidden>刪除玩家</button><button type="button" class="secondary" id="cancelDialog">取消</button><button type="submit" class="primary">儲存</button></div></form></dialog>

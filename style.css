@@ -63,3 +63,8 @@
 @media(max-width:650px){.counter-card .stars-head{flex-wrap:wrap}.counter-card .counter-controls{margin-left:auto}.counter-button{width:40px;height:40px}.counter-number{min-width:54px}.install-button{font-size:11px;min-height:35px;padding:6px 8px}.group-row{padding:5px 8px}}
 @media(max-width:360px){.counter-card .counter-controls{width:100%;justify-content:flex-end}}
 @media(display-mode:standalone){.shell{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}}
+
+/* V1.5 – seasonal event, independent of daily progress */
+.event-section{margin:0 0 28px}.event-section .section-head{margin-bottom:10px}.event-section .section-head h2{font-size:23px}.event-tag{background:#f8e7e4;color:#995449}.event-list .task-card{border-color:#dfbdb4}.event-list .task-card.completed{border-color:#b8d0b4}.event-list .task-card:not(:disabled):hover{transform:none}.event-list .stars-head{align-items:center}.event-list .task-title{line-height:1.5}.event-list .mini-progress span{background:#bb7869}.event-list .completed .mini-progress span{background:#80ab83}
+:root[data-theme="dark"] .event-tag{background:#513a3c;color:#f0c7b9}:root[data-theme="dark"] .event-list .task-card{border-color:#745358}:root[data-theme="dark"] .event-list .task-card.completed{border-color:#547762}
+@media(max-width:650px){.event-section{margin-bottom:25px}.event-section .section-head{margin-bottom:9px}.event-section .section-head h2{font-size:22px}.event-list .task-title{font-size:14px}}

@@ -18,6 +18,12 @@ const TASKS = [
   {id:'ticket', title:'星空街市｜兌換櫃檯', reward:'換 1 張免費的禮貌魔術券', art:'1F39F', emoji:'🎟️', type:'街市', priority:1, duration:1},
   {id:'quiz', title:'萬相館｜一次智識問答', reward:'完成每日一次問答', art:'1F4D6', emoji:'📖', type:'街市', priority:1, duration:1}
 ];
+// 限時活動獨立於常駐任務；遊戲日採台灣時間 06:00。
+const EVENT_TASK = {id:'christmas-balloons', title:'星禮鈴鐺瞄準氣球打下星禮禮盒', reward:'每日參考目標 3 個 · 可繼續累加', target:3, unit:'個', art:'1F388', emoji:'🎈', type:'限時活動', priority:2, duration:2};
+const EVENT_START = '2026-12-16';
+const EVENT_END = '2026-12-28'; // 不含此遊戲日
+const ALL_TASKS = [...TASKS, EVENT_TASK];
+function eventActive(now=Date.now()) { const day=gameDay(now); return day>=EVENT_START && day<EVENT_END; }
 // 貼上 Google Apps Script 部署後的 /exec 網址
 const ANALYTICS_URL = 'https://script.google.com/macros/s/AKfycbwjLxsQLLsvY7-H6AuxZZ_dMah0GU8mctrl8u3VhW_EB0nZJgA6f8UHzFSZGydd5_RO/exec';
 const ANALYTICS_KEY = 'starvalley.analytics.consent';
@@ -76,16 +82,16 @@ function initTheme() {
 const GROUPS={orders:{title:'星訂單',sub:'每天 3 筆，分開勾選'},farming:{title:'農作物',sub:'收成、播種、澆水分開記錄'},neighbors:{title:'友鄰互動',sub:'設定目前入住人數，對話與送禮各自累加'}};
 const STAR_PARTS = ['sky1','sky2','sky3','beach'];
 const STAR_LABELS = ['天空第 1 顆','天空第 2 顆','天空第 3 顆','海灘 1 顆'];
-const COLORS = {'採集':'#e4efdb','生活':'#fff0d9','雪季':'#e2eff5','社交':'#f8e7e8','街市':'#eae5f6'};
+const COLORS = {'採集':'#e4efdb','生活':'#fff0d9','雪季':'#e2eff5','社交':'#f8e7e8','街市':'#eae5f6','限時活動':'#f8e7e8'};
 const DURATION = {1:'短',2:'中',3:'長'};
 const STORAGE_KEY = 'starvalley.daily-journal.v1';
 const CDN = 'https://cdn.jsdelivr.net/gh/hfg-gmuend/openmoji/color/svg/';
 const $ = id => document.getElementById(id);
 const dayMS = 86400000;
-// 台灣固定 UTC+8，遊戲日 05:00 開始，相當於 UTC 前一天 21:00。
-// 將 UTC 時間加 3 小時後取日期即可正確跨日，不依賴裝置設定的時區。
-function gameDay(now = Date.now()) { return new Date(now + 3*3600000).toISOString().slice(0,10); }
-function nextReset(now = Date.now()) { return Date.parse(`${gameDay(now)}T05:00:00+08:00`) + dayMS; }
+// 台灣固定 UTC+8，遊戲日 06:00 開始，相當於 UTC 前一天 22:00。
+// 將 UTC 時間加 2 小時後取日期即可正確跨日，不依賴裝置設定的時區。
+function gameDay(now = Date.now()) { return new Date(now + 2*3600000).toISOString().slice(0,10); }
+function nextReset(now = Date.now()) { return Date.parse(`${gameDay(now)}T06:00:00+08:00`) + dayMS; }
 function newProfile(id, name) { return {id, name, day:gameDay(), completed:[], stars:[], counts:{}, neighborTarget:0, snow:false, sort:'route'}; }
 function defaultState() { return {version:1, activeId:'default', profiles:[newProfile('default','我的旅人')]}; }
 let state = defaultState();
@@ -96,14 +102,14 @@ function normalize(raw) {
   if (!raw || !Array.isArray(raw.profiles) || !raw.profiles.length) return defaultState();
   const profiles = raw.profiles.filter(p=>p && typeof p.id==='string' && typeof p.name==='string').map(p=>({
     id:p.id, name:p.name.slice(0,24), day:typeof p.day==='string'?p.day:'',
-    completed:Array.isArray(p.completed)?[...new Set(p.completed.flatMap(id=>id==='orders'?['order-1','order-2','order-3']:id==='farming'?['harvest','plant']:[id]).filter(id=>TASKS.some(t=>t.id===id)))]:[],
-    counts:Object.fromEntries(TASKS.filter(t=>t.unit).map(t=>[t.id,Math.max(0,Math.min(999,Math.floor(Number(p.counts?.[t.id] ?? (p.completed?.includes?.(t.id)&&t.target?t.target:0))||0)))])),
+    completed:Array.isArray(p.completed)?[...new Set(p.completed.flatMap(id=>id==='orders'?['order-1','order-2','order-3']:id==='farming'?['harvest','plant']:[id]).filter(id=>ALL_TASKS.some(t=>t.id===id)))]:[],
+    counts:Object.fromEntries(ALL_TASKS.filter(t=>t.unit).map(t=>[t.id,Math.max(0,Math.min(999,Math.floor(Number(p.counts?.[t.id] ?? (p.completed?.includes?.(t.id)&&t.target?t.target:0))||0)))])),
     neighborTarget:Math.max(0,Math.min(999,Math.floor(Number(p.neighborTarget)||0))),
     stars:Array.isArray(p.stars)?STAR_PARTS.filter(id=>p.stars.includes(id)):(Array.isArray(p.completed)&&p.completed.includes('stars')?[...STAR_PARTS]:[]),
     snow:p.snow===true, sort:['route','priority','duration'].includes(p.sort)?p.sort:'route'
   }));
   if (!profiles.length) return defaultState();
-  for (const p of profiles) {syncStars(p);for(const t of TASKS.filter(t=>t.unit))syncCount(p,t);}
+  for (const p of profiles) {syncStars(p);for(const t of ALL_TASKS.filter(t=>t.unit))syncCount(p,t);}
   return {version:1, activeId:profiles.some(p=>p.id===raw.activeId)?raw.activeId:profiles[0].id, profiles};
 }
 function load() {
@@ -191,7 +197,13 @@ function trackTransition(p,t,before){
   if(before&&!after)track('uncheck',t.id);
   if(!before&&after){track('complete',t.id);if(TASKS.filter(x=>eligible(x,p)).every(x=>p.completed.includes(x.id)))track('all_complete');}
 }
-function changeCount(t,delta){mutate(()=>{const p=active(),before=p.completed.includes(t.id);p.counts[t.id]=Math.min(999,Math.max(0,(p.counts[t.id]||0)+delta));syncCount(p,t);trackTransition(p,t,before);});}
+function changeCount(t,delta){mutate(()=>{
+  if(t.id===EVENT_TASK.id&&!eventActive())return;
+  const p=active(),before=p.completed.includes(t.id);
+  p.counts[t.id]=Math.min(999,Math.max(0,(p.counts[t.id]||0)+delta));syncCount(p,t);
+  if(t.id===EVENT_TASK.id){const after=p.completed.includes(t.id);if(before!==after)track(after?'complete':'uncheck',t.id);}
+  else trackTransition(p,t,before);
+});}
 function changeNeighborTarget(value){mutate(()=>{const p=active(),ts=TASKS.filter(t=>t.group==='neighbors'),before=ts.map(t=>p.completed.includes(t.id));p.neighborTarget=Math.min(999,Math.max(0,Math.floor(Number(value)||0)));ts.forEach(t=>syncCount(p,t));ts.forEach((t,i)=>{const after=p.completed.includes(t.id);if(before[i]!==after)track(after?'complete':'uncheck',t.id);});if(ts.some((t,i)=>!before[i]&&p.completed.includes(t.id))&&TASKS.filter(t=>eligible(t,p)).every(t=>p.completed.includes(t.id)))track('all_complete');});}
 function cardHead(t,title,sub,count){
   const head=element('div','stars-head');const art=element('span','task-icon');art.style.setProperty('--icon-bg',COLORS[t.type]);art.setAttribute('aria-hidden','true');addArt(art,t.art,t.emoji);
@@ -225,8 +237,17 @@ function renderGroup(group,tasks,p){
   card.append(rows);return card;
 }
 
+function renderEvent(p){
+  const section=$('eventSection'), list=$('eventList');
+  const focused=document.activeElement?.dataset?.taskId;
+  section.hidden=!eventActive();
+  list.replaceChildren();
+  if(section.hidden)return;
+  list.append(renderCounter(EVENT_TASK,p));
+  if(focused===EVENT_TASK.id+'-plus'||focused===EVENT_TASK.id+'-minus')list.querySelector(`[data-task-id="${focused}"]`)?.focus({preventScroll:true});
+}
 function render(){
-  const p=active();renderProfiles();$('snowToggle').checked=p.snow;$('sortSelect').value=p.sort;
+  const p=active();renderEvent(p);renderProfiles();$('snowToggle').checked=p.snow;$('sortSelect').value=p.sort;
   const activeTasks=TASKS.filter(t=>eligible(t,p));const finished=activeTasks.filter(t=>p.completed.includes(t.id)).length;
   const total=activeTasks.length;const left=total-finished;const percent=Math.round(finished/total*100);
   $('percent').textContent=`${percent}%`;$('progressRing').style.setProperty('--progress',`${percent}%`);$('progressRing').setAttribute('aria-valuenow',percent);
